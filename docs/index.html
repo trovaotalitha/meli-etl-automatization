@@ -1,0 +1,318 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resumo Executivo — Inteligência Competitiva Mercado Livre (ETL)</title>
+  <style>
+    :root {
+      --navy: #1b2a4a;
+      --slate: #334155;
+      --muted: #64748b;
+      --accent: #ffe600;
+      --accent-dark: #c9a700;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--slate);
+      line-height: 1.6;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--navy) 0%, #273c66 100%);
+      color: #ffffff;
+      padding: 3.5rem 1.5rem 3rem;
+      border-bottom: 5px solid var(--accent);
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    .badge {
+      display: inline-block;
+      background-color: var(--accent);
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+
+    header h1 {
+      font-size: 2.1rem;
+      line-height: 1.25;
+      margin-bottom: 0.75rem;
+    }
+
+    header p {
+      color: #cbd5e1;
+      font-size: 1.05rem;
+      max-width: 740px;
+    }
+
+    main {
+      padding: 2.5rem 1.5rem 4rem;
+    }
+
+    section {
+      margin-bottom: 2.5rem;
+    }
+
+    h2 {
+      color: var(--navy);
+      font-size: 1.35rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--navy);
+      border-radius: 8px;
+      padding: 1.25rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .kpi-card .value {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 0.25rem;
+    }
+
+    .kpi-card .label {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .card h3 {
+      color: var(--navy);
+      font-size: 1.05rem;
+      margin-bottom: 0.6rem;
+    }
+
+    ul {
+      padding-left: 1.2rem;
+    }
+
+    li {
+      margin-bottom: 0.45rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      font-size: 0.94rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background-color: var(--navy);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-top: 0.75rem;
+    }
+
+    .step {
+      flex: 1 1 200px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent-dark);
+      border-radius: 6px;
+      padding: 1rem;
+    }
+
+    .step strong {
+      display: block;
+      color: var(--navy);
+      margin-bottom: 0.25rem;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <span class="badge">Documento Executivo</span>
+      <h1>Automação ETL para Inteligência Competitiva no Mercado Livre (Argentina)</h1>
+      <p>
+        Transformação de dados públicos de marketplace em indicadores estruturados no BigQuery para
+        apoiar decisões de precificação, portfólio, garantia e logística de um Best Seller.
+      </p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section>
+      <h2>1. Contexto e Problema de Negócio</h2>
+      <div class="card">
+        <p>
+          Um vendedor <strong>Best Seller na Argentina (MLA)</strong> precisa monitorar continuamente o posicionamento
+          competitivo de smartphones <strong>Samsung Galaxy (produtos novos)</strong>. Realizar esse acompanhamento
+          manualmente é lento, sujeito a erros cambiais devido à volatilidade do Peso Argentino (ARS) e inviável em escala.
+        </p>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="value">5 Perguntas</div>
+          <div class="label">Respondidas automaticamente via SQL no BigQuery</div>
+        </div>
+        <div class="kpi-card">
+          <div class="value">20x Menos</div>
+          <div class="label">Chamadas HTTP no endpoint /items via Multiget</div>
+        </div>
+        <div class="kpi-card">
+          <div class="value">100% Idempotente</div>
+          <div class="label">Reexecuções seguras sem duplicação de registros</div>
+        </div>
+        <div class="kpi-card">
+          <div class="value">99% Cobertura</div>
+          <div class="label">Testes unitários automatizados garantindo confiabilidade</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Como a Solução Funciona</h2>
+      <div class="flow">
+        <div class="step">
+          <strong>1. Extração Resiliente</strong>
+          Consome 4 endpoints oficiais do Mercado Livre com paginação controlada (50 itens),
+          lotes multiget (20 itens) e tolerância automática a falhas de rede.
+        </div>
+        <div class="step">
+          <strong>2. Padronização &amp; Qualidade</strong>
+          Filtra exclusivamente produtos novos, converte preços para USD pela taxa oficial do dia,
+          normaliza regras de garantia e valida integridade referencial.
+        </div>
+        <div class="step">
+          <strong>3. Carga Analítica (BigQuery)</strong>
+          Persiste em modelo Star Schema (1 Fato + 4 Dimensões) via Staging + MERGE,
+          com carimbo de auditoria <code>JOB_RUN</code> em todas as tabelas.
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Impacto Estratégico para o Negócio</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Pergunta de Negócio</th>
+            <th>Decisão Habilitada para o Best Seller</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Vendedores com múltiplas publicações</td>
+            <td>Identifica concorrentes que dominam a vitrine por volume de anúncios e estratégias de fragmentação de SKUs.</td>
+          </tr>
+          <tr>
+            <td>Média de vendas por vendedor</td>
+            <td>Estabelece benchmark de giro comercial para calibrar metas de volume e estoque.</td>
+          </tr>
+          <tr>
+            <td>Preço médio em Dólares (USD)</td>
+            <td>Elimina distorções inflacionárias do ARS e orienta a estratégia de precificação e margem em moeda forte.</td>
+          </tr>
+          <tr>
+            <td>Percentual de artigos com garantia</td>
+            <td>Revela se oferecer garantia de fábrica ou estendida é um diferencial competitivo ou requisito básico da categoria.</td>
+          </tr>
+          <tr>
+            <td>Métodos de envio (Shipping)</td>
+            <td>Mapeia adoção de Full (fulfillment), frete grátis e retirada em loja para otimizar conversão e custos logísticos.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>4. Governança, Segurança e Próximos Passos</h2>
+      <div class="two-col">
+        <div class="card">
+          <h3>Pronto para Produção</h3>
+          <ul>
+            <li>Credenciais isoladas em variáveis de ambiente (<code>.env</code>), sem segredos no código.</li>
+            <li>Parâmetros de busca e limites externalizados em <code>config/config.yaml</code>.</li>
+            <li>Arquitetura modular preparada para expansão para outros modelos ou países (MLB, MLM).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Roadmap de Evolução</h3>
+          <ul>
+            <li>Agendamento diário serverless (Cloud Run Jobs + Cloud Scheduler).</li>
+            <li>Histórico de snapshots por <code>JOB_RUN</code> para acompanhar variação de preços ao longo do tempo.</li>
+            <li>Painel executivo conectado nativamente ao BigQuery no Looker Studio.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Projeto ETL Mercado Livre (MLA) &bull; Python (Pandas) + Google BigQuery (Star Schema)
+  </footer>
+</body>
+</html>

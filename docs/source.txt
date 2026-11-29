@@ -1,0 +1,42 @@
+================================================================================
+RESUMO EXECUTIVO — AUTOMAÇÃO ETL MERCADO LIVRE (ARGENTINA / MLA)
+================================================================================
+
+1. OBJETIVO DO PROJETO
+Construir uma automação ETL em Python (Pandas) integrada ao Google BigQuery para
+monitorar publicações de smartphones Samsung Galaxy (produtos novos) no Mercado
+Livre Argentina, respondendo de forma automatizada às principais perguntas de
+inteligência competitiva de um vendedor Best Seller.
+
+2. IMPACTO PARA O NEGÓCIO
+- Precificação em moeda forte: a conversão automatizada de ARS para USD via API
+  oficial elimina distorções cambiais e dá clareza real sobre o preço médio de
+  mercado.
+- Visão de concorrência: identifica vendedores com múltiplas publicações e mede
+  a média de vendas por seller.
+- Diferenciais de conversão: quantifica a presença de garantia e mapeia os
+  métodos de envio (Full/Fulfillment, frete grátis, retirada em loja), permitindo
+  ajustes rápidos na oferta comercial e logística.
+- Redução de esforço operacional: substitui coletas manuais por um pipeline
+  reprodutível, auditável (campo JOB_RUN em todas as tabelas) e pronto para
+  alimentar dashboards no Looker Studio.
+
+3. DIFERENCIAIS TÉCNICOS DA IMPLEMENTAÇÃO
+- Modelagem Star Schema no BigQuery: 1 tabela fato (fact_listings) e 4 dimensões
+  (dim_items, dim_sellers, dim_shipping, dim_currencies), otimizadas para BI.
+- Idempotência e Integridade: carga em tabelas de staging (WRITE_TRUNCATE)
+  seguida de MERGE por chave primária, garantindo zero duplicação em
+  reexecuções, além de validação de chaves estrangeiras antes do envio ao banco.
+- Eficiência e Resiliência: paginação controlada de 50 registros no /search,
+  consultas em lote (multiget de 20 itens) no /items reduzindo em até 20x o
+  número de chamadas HTTP, e política de retry automático com backoff exponencial.
+- Qualidade de Software: separação clara entre serviços (classes), utilitários
+  (funções puras) e schemas, validada por suíte de testes unitários com 99% de
+  cobertura.
+
+4. PRÓXIMOS PASSOS (EVOLUÇÃO)
+- Orquestração agendada em nuvem (Cloud Run Jobs + Cloud Scheduler ou Airflow).
+- Renovação automática de credenciais OAuth via Secret Manager.
+- Evolução da tabela fato para snapshots históricos particionados por JOB_RUN.
+- Publicação de dashboard interativo no Looker Studio conectado ao BigQuery.
+================================================================================

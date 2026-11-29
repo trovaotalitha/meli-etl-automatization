@@ -1,0 +1,22 @@
+api:
+  base_url: "https://api.mercadolibre.com"
+  site_id: "MLA"
+  endpoints:
+    search: "/sites/{site_id}/search"
+    items: "/items"
+    currencies: "/currencies"
+    currency_conversions: "/currency_conversions/search"
+  timeout_seconds: 15
+  max_retries: 3
+
+extraction:
+  search_query: "Samsung Galaxy S24"
+  condition: "new"
+  pagination_limit: 50        # Limit of pagination
+  max_records: 500            # Total limit of records
+  items_multiget_batch: 20    # batch size 
+  target_currency: "USD"
+
+bigquery:                     # Dataset configuration
+  dataset_id: "meli_etl"
+  staging_suffix: "_stg"
