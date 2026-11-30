@@ -345,3 +345,10 @@ ORDER BY total_listings DESC;
 - **Histórico temporal (Snapshots / SCD Type 2):** Criar uma tabela fato particionada por `DATE(JOB_RUN)` para acompanhar a evolução histórica de preços em USD e estoque ao longo do tempo.
 - **CI/CD:** Configurar GitHub Actions para executar `pytest` e linters (`ruff`/`black`) a cada Pull Request.
 - **Visualização:** Conectar as tabelas do BigQuery a um dashboard interativo no **Looker Studio**.
+
+## 👩‍💻 Autora
+
+**Talitha Trovão**
+- **LinkedIn:** [Talitha Trovão](https://www.linkedin.com/in/talitha-trov%C3%A3o/)
+- **GitHub:** [@trovaotalitha](https://github.com/trovaotalitha)
+- **E-mail:** talitha.trovao@gmail.com

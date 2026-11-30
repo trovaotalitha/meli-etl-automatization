@@ -1,0 +1,30 @@
+services:
+  etl:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: meli-etl-automatization:1.0.0
+    container_name: meli-etl-pipeline
+    env_file:
+      - .env
+    environment:
+      # Garante o caminho interno do container mesmo que o .env aponte para ./secrets/...
+      GOOGLE_APPLICATION_CREDENTIALS: /app/secrets/gcp-key.json
+    volumes:
+      # Monta a chave do GCP em modo somente leitura
+      - ./secrets/gcp-key.json:/app/secrets/gcp-key.json:ro
+      # Permite ajustar search_query ou max_records no config.yaml sem rebuild
+      - ./config/config.yaml:/app/config/config.yaml:ro
+    restart: "no"
+
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: meli-etl-automatization:1.0.0
+    container_name: meli-etl-tests
+    profiles:
+      - test
+    volumes:
+      - ./tests:/app/tests:ro
+    command: ["python", "-m", "pytest", "--cov=src", "--cov=main", "--cov-report=term-missing"]
