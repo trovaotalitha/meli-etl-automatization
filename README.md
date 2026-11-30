@@ -323,7 +323,62 @@ ORDER BY total_listings DESC;
 
 ---
 
-## 6. Decisões Técnicas, Desafios e Melhorias
+## 6. Resultados Consolidados (Visão Analítica Python)
+
+Além das consultas SQL no BigQuery e do painel interativo no Looker Studio, o script [`scripts/report.py`](scripts/report.py) consolida os indicadores das 5 perguntas de negócio diretamente em Python:
+
+![Painel de Resultados Analíticos](docs/images/resultados_etl.png)
+
+#### 1. Top 10 Vendedores com Múltiplas Publicações
+
+|   seller_id | seller_nickname   | power_seller_status   |   total_listings |   total_sold |
+|------------:|:------------------|:----------------------|-----------------:|-------------:|
+|      100002 | TECH_STORE_AR_02  | platinum              |               40 |         3708 |
+|      100003 | TECH_STORE_AR_03  | platinum              |               39 |         4081 |
+|      100001 | TECH_STORE_AR_01  | platinum              |               36 |         3106 |
+|      100005 | TECH_STORE_AR_05  | platinum              |               34 |         3766 |
+|      100004 | TECH_STORE_AR_04  | platinum              |               31 |         2741 |
+|      100011 | CELULARES_MLA_11  | gold                  |               30 |         1057 |
+|      100008 | TECH_STORE_AR_08  | platinum              |               22 |         2445 |
+|      100013 | CELULARES_MLA_13  | gold                  |               22 |          605 |
+|      100007 | TECH_STORE_AR_07  | platinum              |               20 |         2228 |
+|      100006 | TECH_STORE_AR_06  | platinum              |               20 |         2044 |
+
+#### 2. Média de Vendas por Vendedor (Seller)
+
+|   Total de Vendedores |   Unidades Vendidas (Total) |   Média de Vendas por Seller |
+|----------------------:|----------------------------:|-----------------------------:|
+|                    35 |                       30021 |                       857.74 |
+
+#### 3. Preço Médio em Dólares (USD)
+
+|   Total de Anúncios | Preço Médio (USD)   | Mediana (USD)   | Preço Mínimo (USD)   | Preço Máximo (USD)   |
+|--------------------:|:--------------------|:----------------|:---------------------|:---------------------|
+|                 500 | $ 1,197.87          | $ 1,177.95      | $ 825.24             | $ 1,648.65           |
+
+#### 4. Percentagem de Artigos com Garantia
+
+| Status da Garantia   |   Quantidade |   Percentual (%) |
+|:---------------------|-------------:|-----------------:|
+| Com Garantia         |          397 |             79.4 |
+| Sem Garantia         |          103 |             20.6 |
+
+#### 5. Métodos de Envio (Shipping)
+
+| shipping_mode   | logistic_type   | free_shipping   | store_pick_up   |   total_listings |   pct_listings |
+|:----------------|:----------------|:----------------|:----------------|-----------------:|---------------:|
+| me2             | fulfillment     | True            | False           |              166 |           33.2 |
+| me2             | cross_docking   | True            | False           |              118 |           23.6 |
+| me2             | xd_drop_off     | True            | False           |               88 |           17.6 |
+| me2             | drop_off        | True            | True            |               52 |           10.4 |
+| me2             | drop_off        | False           | True            |               36 |            7.2 |
+| me1             | default         | False           | False           |               24 |            4.8 |
+| not_specified   | not_specified   | False           | True            |               16 |            3.2 |
+
+
+---
+
+## 7. Decisões Técnicas, Desafios e Melhorias
 
 ### Decisões Técnicas
 - **Star Schema no BigQuery:** Separação entre fatos e dimensões facilita consultas analíticas rápidas e conexão direta com o Looker Studio.
