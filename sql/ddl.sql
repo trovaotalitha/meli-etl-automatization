@@ -5,7 +5,7 @@
 CREATE SCHEMA IF NOT EXISTS `pgcaifsp.meli_etl`
 OPTIONS (
   location = 'US',
-  description = 'Dataset do desafio técnico ETL Mercado Livre Argentina (MLA)'
+  description = 'Dataset do pipeline ETL Mercado Livre Argentina (MLA)'
 );
 
 -- ----------------------------------------------------------------------------
@@ -29,7 +29,7 @@ OPTIONS (
 CREATE TABLE IF NOT EXISTS `pgcaifsp.meli_etl.dim_items` (
   item_id STRING NOT NULL OPTIONS(description='Identificador único da publicação no Mercado Livre'),
   title STRING OPTIONS(description='Título da publicação'),
-  condition STRING OPTIONS(description='Condição do produto (sempre new)'),
+  condition STRING OPTIONS(description='Condição do produto (filtrado para new)'),
   warranty_description STRING OPTIONS(description='Descrição textual da garantia'),
   permalink STRING OPTIONS(description='URL pública do anúncio'),
   JOB_RUN DATETIME NOT NULL OPTIONS(description='Data e hora da execução do ETL (UTC)'),
@@ -57,7 +57,7 @@ OPTIONS (
 -- Dimensão: Métodos de Envio (/search e /items)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `pgcaifsp.meli_etl.dim_shipping` (
-  shipping_id STRING NOT NULL OPTIONS(description='Hash MD5 determinístico da combinação de envio'),
+  shipping_id STRING NOT NULL OPTIONS(description='Hash MD5 determinístico da combinação de atributos de envio'),
   mode STRING OPTIONS(description='Modo de envio (ex: me2, me1, not_specified)'),
   logistic_type STRING OPTIONS(description='Tipo logístico (ex: fulfillment, cross_docking, drop_off)'),
   free_shipping BOOL OPTIONS(description='Indica se o frete é grátis'),
@@ -70,19 +70,21 @@ OPTIONS (
 );
 
 -- ----------------------------------------------------------------------------
--- Tabela Fato: Publicações (Métricas e Chaves)
+-- Tabela Fato: Publicações (Métricas, Origem e Estado)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `pgcaifsp.meli_etl.fact_listings` (
   item_id STRING NOT NULL OPTIONS(description='FK para dim_items e PK da publicação'),
   seller_id INT64 OPTIONS(description='FK para dim_sellers'),
   shipping_id STRING NOT NULL OPTIONS(description='FK para dim_shipping'),
   currency_id STRING NOT NULL OPTIONS(description='FK para dim_currencies'),
-  price_local FLOAT64 OPTIONS(description='Preço original na moeda da publicação'),
-  price_usd FLOAT64 OPTIONS(description='Preço convertido para USD via /currency_conversions'),
-  exchange_rate FLOAT64 OPTIONS(description='Taxa de câmbio aplicada na conversão'),
-  sold_quantity INT64 OPTIONS(description='Quantidade vendida reportada pela API'),
-  available_quantity INT64 OPTIONS(description='Quantidade disponível em estoque'),
-  has_warranty BOOL OPTIONS(description='Indica se o artigo possui garantia válida'),
+  price_local FLOAT64 OPTIONS(description='Preço original na moeda da publicação (NULL se ausente/inválido)'),
+  price_usd FLOAT64 OPTIONS(description='Preço convertido para USD via /currency_conversions (NULL se ausente)'),
+  exchange_rate FLOAT64 OPTIONS(description='Taxa de câmbio aplicada na conversão (NULL se indisponível)'),
+  sold_quantity INT64 OPTIONS(description='Quantidade vendida reportada pela API (valor referencial; NULL se omitido)'),
+  available_quantity INT64 OPTIONS(description='Quantidade disponível em estoque (NULL se omitido)'),
+  has_warranty BOOL OPTIONS(description='Tri-state: TRUE (com garantia), FALSE (sem garantia explícita), NULL (desconhecido)'),
+  data_source STRING NOT NULL OPTIONS(description='Origem dos dados: MOCK ou MELI_API'),
+  is_active BOOL NOT NULL OPTIONS(description='Indica se o anúncio estava ativo na última execução do ETL para a mesma origem'),
   JOB_RUN DATETIME NOT NULL OPTIONS(description='Data e hora da execução do ETL (UTC)'),
   PRIMARY KEY (item_id) NOT ENFORCED,
   FOREIGN KEY (item_id) REFERENCES `pgcaifsp.meli_etl.dim_items`(item_id) NOT ENFORCED,
@@ -91,5 +93,5 @@ CREATE TABLE IF NOT EXISTS `pgcaifsp.meli_etl.fact_listings` (
   FOREIGN KEY (currency_id) REFERENCES `pgcaifsp.meli_etl.dim_currencies`(currency_id) NOT ENFORCED
 )
 OPTIONS (
-  description = 'Tabela fato contendo métricas quantitativas e flags das publicações'
+  description = 'Tabela fato contendo métricas quantitativas, origem e estado das publicações'
 );
