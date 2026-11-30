@@ -1,9 +1,8 @@
 -- ============================================================================
 -- DDL - Mercado Livre ETL (Star Schema no BigQuery)
--- Substitua `SEU_PROJETO_GCP` pelo ID real do seu projeto no Google Cloud.
 -- ============================================================================
 
-CREATE SCHEMA IF NOT EXISTS `SEU_PROJETO_GCP.meli_etl`
+CREATE SCHEMA IF NOT EXISTS `pgcaifsp.meli_etl`
 OPTIONS (
   location = 'US',
   description = 'Dataset do desafio técnico ETL Mercado Livre Argentina (MLA)'
@@ -12,7 +11,7 @@ OPTIONS (
 -- ----------------------------------------------------------------------------
 -- Dimensão: Moedas (/currencies)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `SEU_PROJETO_GCP.meli_etl.dim_currencies` (
+CREATE TABLE IF NOT EXISTS `pgcaifsp.meli_etl.dim_currencies` (
   currency_id STRING NOT NULL OPTIONS(description='Código ISO da moeda (ex: ARS, USD)'),
   description STRING OPTIONS(description='Nome descritivo da moeda'),
   symbol STRING OPTIONS(description='Símbolo monetário'),
@@ -27,7 +26,7 @@ OPTIONS (
 -- ----------------------------------------------------------------------------
 -- Dimensão: Itens / Publicações (/search e /items)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `SEU_PROJETO_GCP.meli_etl.dim_items` (
+CREATE TABLE IF NOT EXISTS `pgcaifsp.meli_etl.dim_items` (
   item_id STRING NOT NULL OPTIONS(description='Identificador único da publicação no Mercado Livre'),
   title STRING OPTIONS(description='Título da publicação'),
   condition STRING OPTIONS(description='Condição do produto (sempre new)'),
@@ -43,7 +42,7 @@ OPTIONS (
 -- ----------------------------------------------------------------------------
 -- Dimensão: Vendedores (/search)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `SEU_PROJETO_GCP.meli_etl.dim_sellers` (
+CREATE TABLE IF NOT EXISTS `pgcaifsp.meli_etl.dim_sellers` (
   seller_id INT64 NOT NULL OPTIONS(description='Identificador único do vendedor'),
   seller_nickname STRING OPTIONS(description='Apelido público do vendedor'),
   power_seller_status STRING OPTIONS(description='Nível MercadoLíder (platinum, gold, silver)'),
@@ -57,7 +56,7 @@ OPTIONS (
 -- ----------------------------------------------------------------------------
 -- Dimensão: Métodos de Envio (/search e /items)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `SEU_PROJETO_GCP.meli_etl.dim_shipping` (
+CREATE TABLE IF NOT EXISTS `pgcaifsp.meli_etl.dim_shipping` (
   shipping_id STRING NOT NULL OPTIONS(description='Hash MD5 determinístico da combinação de envio'),
   mode STRING OPTIONS(description='Modo de envio (ex: me2, me1, not_specified)'),
   logistic_type STRING OPTIONS(description='Tipo logístico (ex: fulfillment, cross_docking, drop_off)'),
@@ -73,7 +72,7 @@ OPTIONS (
 -- ----------------------------------------------------------------------------
 -- Tabela Fato: Publicações (Métricas e Chaves)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `SEU_PROJETO_GCP.meli_etl.fact_listings` (
+CREATE TABLE IF NOT EXISTS `pgcaifsp.meli_etl.fact_listings` (
   item_id STRING NOT NULL OPTIONS(description='FK para dim_items e PK da publicação'),
   seller_id INT64 OPTIONS(description='FK para dim_sellers'),
   shipping_id STRING NOT NULL OPTIONS(description='FK para dim_shipping'),
@@ -86,10 +85,10 @@ CREATE TABLE IF NOT EXISTS `SEU_PROJETO_GCP.meli_etl.fact_listings` (
   has_warranty BOOL OPTIONS(description='Indica se o artigo possui garantia válida'),
   JOB_RUN DATETIME NOT NULL OPTIONS(description='Data e hora da execução do ETL (UTC)'),
   PRIMARY KEY (item_id) NOT ENFORCED,
-  FOREIGN KEY (item_id) REFERENCES `SEU_PROJETO_GCP.meli_etl.dim_items`(item_id) NOT ENFORCED,
-  FOREIGN KEY (seller_id) REFERENCES `SEU_PROJETO_GCP.meli_etl.dim_sellers`(seller_id) NOT ENFORCED,
-  FOREIGN KEY (shipping_id) REFERENCES `SEU_PROJETO_GCP.meli_etl.dim_shipping`(shipping_id) NOT ENFORCED,
-  FOREIGN KEY (currency_id) REFERENCES `SEU_PROJETO_GCP.meli_etl.dim_currencies`(currency_id) NOT ENFORCED
+  FOREIGN KEY (item_id) REFERENCES `pgcaifsp.meli_etl.dim_items`(item_id) NOT ENFORCED,
+  FOREIGN KEY (seller_id) REFERENCES `pgcaifsp.meli_etl.dim_sellers`(seller_id) NOT ENFORCED,
+  FOREIGN KEY (shipping_id) REFERENCES `pgcaifsp.meli_etl.dim_shipping`(shipping_id) NOT ENFORCED,
+  FOREIGN KEY (currency_id) REFERENCES `pgcaifsp.meli_etl.dim_currencies`(currency_id) NOT ENFORCED
 )
 OPTIONS (
   description = 'Tabela fato contendo métricas quantitativas e flags das publicações'

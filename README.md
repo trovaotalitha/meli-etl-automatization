@@ -1,21 +1,24 @@
 # Mercado Livre ETL Automation (MLA — Samsung Galaxy)
 
-Pipeline **ETL automatizado em Python (Pandas)** que consome as APIs públicas do **Mercado Livre Argentina (`MLA`)**, modela os dados em **Star Schema** e realiza carga **idempotente no Google BigQuery** para análise competitiva de publicações de aparelhos *Samsung Galaxy* (produtos novos).
+Pipeline **ETL automatizado em Python (Pandas)** que consome as APIs do **Mercado Livre Argentina (`MLA`)**, modela os dados em **Star Schema** e realiza carga **idempotente no Google BigQuery** para análise competitiva de publicações de aparelhos *Samsung Galaxy* (produtos novos).
 
 > 📄 **Visão Executiva:** Para uma apresentação orientada a negócio e impacto do projeto, abra [`docs/index.html`](docs/index.html) no navegador ou consulte o roteiro em [`docs/source.txt`](docs/source.txt).
+
+> ⚠️ **Nota sobre Origem dos Dados (Modo Mock vs. API Real):** A API pública do Mercado Livre passou a retornar `403 Forbidden` (CloudFront) em requisições sem autenticação OAuth ativa. Enquanto o acesso ao `MELI_ACCESS_TOKEN` permanece pendente de liberação no DevCenter, o pipeline suporta a flag `USE_MOCK_DATA=true` no `.env` (devidamente sinalizada em comentários no código). Nesse modo, o módulo `src/utils/mock_data.py` gera uma massa sintética realista e reprodutível no **mesmo contrato JSON dos 4 endpoints oficiais**, passando por **100% do fluxo real de Transformação (Pandas), validação de integridade, carga idempotente no BigQuery e visualização no Looker Studio**. Assim que o token estiver disponível, basta alterar para `USE_MOCK_DATA=false`.
 
 ---
 
 ## 1. Arquitetura da Solução
 
 ```text
-+-----------------------+      +-----------------------------+      +-------------------------------+
-|  Mercado Livre APIs   |      |    Python ETL (Pandas)      |      |       Google BigQuery         |
-|  (/search, /items,    | ---> | 1. Extract (pag. 50, batch  | ---> | 1. Staging Tables (TRUNCATE)  |
-|   /currencies,        |      |    multiget 20, retry)      |      | 2. MERGE Idempotente (Upsert) |
-|   /currency_conv.)    |      | 2. Transform (Star Schema,  |      | 3. Star Schema Final          |
-+-----------------------+      |    USD, validação de FKs)   |      |    (1 Fato + 4 Dimensões)     |
-                               +-----------------------------+      +-------------------------------+
++-----------------------------------+      +-----------------------------+      +-------------------------------+
+|  Fonte de Dados (Extract)         |      |    Python ETL (Pandas)      |      |       Google BigQuery         |
+|  • API Mercado Livre              | ---> | 1. Extract (pag. 50, batch  | ---> | 1. Staging Tables (TRUNCATE)  |
+|    (/search, /items, /currencies, |      |    multiget 20, retry)      |      | 2. MERGE Idempotente (Upsert) |
+|     /currency_conversions)        |      |    OU Mock Generator        |      | 3. Star Schema Final          |
+|  • OU Mock Data (USE_MOCK_DATA)   |      | 2. Transform (Star Schema,  |      |    (1 Fato + 4 Dimensões)     |
++-----------------------------------+      |    USD, validação de FKs)   |      +-------------------------------+
+                                           +-----------------------------+
 ```
 
 ### Estrutura do Repositório
@@ -40,6 +43,7 @@ meli-etl-automatization/
 │   └── utils/
 │       ├── config_loader.py         # Leitura do config.yaml
 │       ├── http_client.py           # Sessão HTTP com retry/backoff exponencial
+│       ├── mock_data.py             # Gerador de massa simulada (flag USE_MOCK_DATA)
 │       └── transform_helpers.py     # Extração de garantia e hash de envio (MD5)
 ├── tests/                           # Suíte de testes unitários (99% de cobertura)
 ├── .env.example                     # Modelo de variáveis de ambiente
@@ -114,7 +118,7 @@ Todas as tabelas incluem o campo obrigatório **`JOB_RUN` (`DATETIME`)**, preenc
 ### Pré-requisitos
 - Python 3.10+
 - Conta no Google Cloud Platform com BigQuery ativado e uma Service Account com as roles **BigQuery Data Editor** e **BigQuery Job User**
-- Access Token OAuth do Mercado Livre Developers
+- Access Token OAuth do Mercado Livre Developers *(opcional caso utilize o modo `USE_MOCK_DATA=true`)*
 
 ### Passo a passo
 
@@ -143,10 +147,18 @@ Todas as tabelas incluem o campo obrigatório **`JOB_RUN` (`DATETIME`)**, preenc
 4. **Configure as variáveis de ambiente:**
    Copie `.env.example` para `.env` e preencha suas credenciais (nunca versione o `.env` nem chaves JSON):
    ```env
+   # Defina como "true" para rodar com massa simulada (sem depender do token OAuth)
+   # ou "false" para consumir diretamente as APIs reais do Mercado Livre
+   USE_MOCK_DATA=true
+
    MELI_ACCESS_TOKEN=APP_USR-seu-token-aqui
    GCP_PROJECT_ID=seu-projeto-gcp
    GOOGLE_APPLICATION_CREDENTIALS=./secrets/gcp-key.json
    ```
+
+   **Modos de Execução (`USE_MOCK_DATA`):**
+   - `USE_MOCK_DATA=true`: substitui apenas a etapa de extração HTTP pelo gerador determinístico (`seed=42`) em `src/utils/mock_data.py`, produzindo volumetria variada (múltiplos modelos *Samsung Galaxy*, vendedores com diferentes níveis de reputação, moedas `ARS`/`USD`, garantias e perfis logísticos) para validar o BigQuery, as queries SQL e o Looker Studio.
+   - `USE_MOCK_DATA=false`: executa o `MeliExtractor` contra os 4 endpoints reais da API do Mercado Livre utilizando `MELI_ACCESS_TOKEN`.
 
 5. **Ajuste os parâmetros de busca (opcional):**
    Edite `config/config.yaml` para alterar o modelo (`search_query`), limite de registros (`max_records`) ou dataset do BigQuery.
@@ -316,18 +328,20 @@ ORDER BY total_listings DESC;
 ### Decisões Técnicas
 - **Star Schema no BigQuery:** Separação entre fatos e dimensões facilita consultas analíticas rápidas e conexão direta com o Looker Studio.
 - **Idempotência via Staging + `MERGE`:** Em vez de `APPEND` direto, os dados passam por tabelas de staging (`WRITE_TRUNCATE`) e sofrem `MERGE` por chave primária, garantindo que reexecuções nunca dupliquem registros.
+- **Desacoplamento da Fonte via Feature Flag (`USE_MOCK_DATA`):** O desvio para dados simulados ocorre exclusivamente na camada de entrada (`main.py` → `src/utils/mock_data.py`), preservando o contrato JSON das APIs oficiais. Com isso, todas as regras de negócio, validações de integridade e a carga no BigQuery são exercitadas integralmente sem código paralelo.
 - **Eficiência com Multiget (`/items?ids=`):** Agrupamento de até 20 itens por requisição, reduzindo em até **20x** o volume de chamadas HTTP ao endpoint `/items`.
 - **Resiliência HTTP:** Uso de `urllib3.Retry` com *exponential backoff* para códigos transitórios (`429`, `5xx`).
 - **Separação de Responsabilidades:** Classes de serviço (`src/services/`), funções puras (`src/utils/`) e definições de schema (`src/schemas/`) isoladas, viabilizando 99% de cobertura em testes unitários.
 
 ### Desafios Encontrados
+- **Bloqueio `403 Forbidden` na API pública do Mercado Livre:** O endpoint `/sites/MLA/search` passou a exigir autenticação OAuth (`Authorization: Bearer`), bloqueando requisições abertas via CloudFront. Como a liberação do token no DevCenter ficou pendente durante o desenvolvimento, foi implementado o modo opcional `USE_MOCK_DATA=true` (devidamente sinalizado em comentários no código) para garantir a validação ponta a ponta no BigQuery e volumetria adequada para o dashboard no Looker Studio, mantendo o `MeliExtractor` 100% pronto para produção.
 - **Duplicatas em paginação dinâmica:** Como o marketplace muda em tempo real durante a paginação (`offset`), o mesmo item pode aparecer em páginas consecutivas. Resolvido com deduplicação por `item_id` no Pandas e `dict.fromkeys` antes do multiget.
 - **Padronização de garantia:** A informação pode vir no campo `warranty` ou fragmentada em `sale_terms` (`WARRANTY_TYPE` / `WARRANTY_TIME`), além de textos negativos como `"Sin garantía"`. Implementado parser dedicado em `extract_warranty()`.
-- **Restrições da API pública:** Campos como `sold_quantity` podem ser omitidos para anúncios de terceiros dependendo do escopo do token. O pipeline aplica fallback seguro para evitar falhas de tipagem.
+- **Restrições de campos na API:** Campos como `sold_quantity` podem ser omitidos para anúncios de terceiros dependendo do escopo do token. O pipeline aplica fallback seguro para evitar falhas de tipagem.
 
 ### Oportunidades de Melhoria
+- **Ativação do fluxo em tempo real:** Assim que o token OAuth for liberado, alternar para `USE_MOCK_DATA=false` e implementar renovação automática via `refresh_token` armazenado no **Google Secret Manager**.
 - **Orquestração na nuvem:** Empacotar em container Docker e agendar execuções diárias via **Cloud Run Jobs + Cloud Scheduler** ou **Apache Airflow**.
-- **Renovação automática de OAuth:** Implementar fluxo com `refresh_token` armazenado no **Google Secret Manager**.
 - **Histórico temporal (Snapshots / SCD Type 2):** Criar uma tabela fato particionada por `DATE(JOB_RUN)` para acompanhar a evolução histórica de preços em USD e estoque ao longo do tempo.
 - **CI/CD:** Configurar GitHub Actions para executar `pytest` e linters (`ruff`/`black`) a cada Pull Request.
 - **Visualização:** Conectar as tabelas do BigQuery a um dashboard interativo no **Looker Studio**.
