@@ -8,6 +8,12 @@ from src.utils.http_client import build_retry_session
 
 logger = logging.getLogger(__name__)
 
+HTTP_ERROR_BODY_MAX_CHARS = 300
+DEFAULT_ITEM_ATTRIBUTES = (
+    "id,title,price,currency_id,condition,permalink,seller_id,"
+    "shipping,warranty,sale_terms,sold_quantity,available_quantity"
+)
+
 
 class MeliExtractor:
     """Cliente responsável pela extração de dados das APIs do Mercado Livre."""
@@ -20,7 +26,31 @@ class MeliExtractor:
         self.session = build_retry_session(
             max_retries=self.api_cfg.get("max_retries", 3),
             access_token=os.getenv("MELI_ACCESS_TOKEN"),
+            client_id=os.getenv("MELI_CLIENT_ID"),
+            client_secret=os.getenv("MELI_CLIENT_SECRET"),
+            base_url=self.base_url,
+            timeout_seconds=self.timeout,
         )
+
+    @staticmethod
+    def _parse_conversion_rate(conv: Any) -> Optional[float]:
+        """Extrai a taxa de conversão de forma defensiva (suporta 'rate' ou 'ratio')."""
+        if not isinstance(conv, dict):
+            return None
+
+        raw_rate = conv.get("rate")
+        if raw_rate is None:
+            raw_rate = conv.get("ratio")
+
+        if raw_rate is None:
+            return None
+
+        try:
+            rate = float(raw_rate)
+        except (TypeError, ValueError):
+            return None
+
+        return rate if rate > 0 else None
 
     def _get(
         self,
@@ -39,11 +69,17 @@ class MeliExtractor:
             response.raise_for_status()
             return response.json()
         except requests.exceptions.HTTPError as exc:
+            status_code = exc.response.status_code if exc.response is not None else "N/A"
+            body_preview = (
+                exc.response.text[:HTTP_ERROR_BODY_MAX_CHARS]
+                if exc.response is not None and exc.response.text
+                else str(exc)
+            )
             logger.error(
                 "Erro HTTP %s ao acessar %s: %s",
-                exc.response.status_code if exc.response is not None else "N/A",
+                status_code,
                 url,
-                exc.response.text if exc.response is not None else str(exc),
+                body_preview,
             )
             raise
         except requests.exceptions.RequestException as exc:
@@ -51,6 +87,7 @@ class MeliExtractor:
             raise
 
     def get_currencies(self) -> List[Dict[str, Any]]:
+        """Obtém o catálogo completo de moedas (/currencies)."""
         endpoint = self.api_cfg["endpoints"]["currencies"]
         logger.info("Extraindo catálogo de moedas...")
         data = self._get(endpoint)
@@ -60,6 +97,7 @@ class MeliExtractor:
     def get_currency_conversion(
         self, from_currency: str, to_currency: str
     ) -> Dict[str, Any]:
+        """Obtém a taxa de conversão entre duas moedas (/currency_conversions/search)."""
         if from_currency == to_currency:
             return {
                 "currency_base": from_currency,
@@ -76,32 +114,39 @@ class MeliExtractor:
         return self._get(endpoint, params=params, extra_headers=extra_headers)
 
     def search_items(self) -> List[Dict[str, Any]]:
+        """Busca publicações com paginação fixa de 50 registros (/search)."""
         site_id = self.api_cfg["site_id"]
         endpoint = self.api_cfg["endpoints"]["search"].format(site_id=site_id)
 
         limit = self.ext_cfg.get("pagination_limit", 50)
         max_records = self.ext_cfg.get("max_records", 500)
         query = self.ext_cfg["search_query"]
+        category_id = self.ext_cfg.get("category_id")
         condition = self.ext_cfg.get("condition", "new")
 
         all_results: List[Dict[str, Any]] = []
         offset = 0
 
         logger.info(
-            "Iniciando busca por '%s' (condition=%s, limit=%d, max_records=%d)...",
+            "Iniciando busca por '%s' (category=%s, condition=%s, limit=%d, max_records=%d)...",
             query,
+            category_id or "all",
             condition,
             limit,
             max_records,
         )
 
         while offset < max_records:
-            params = {
+            params: Dict[str, Any] = {
                 "q": query,
-                "condition": condition,
                 "limit": limit,
                 "offset": offset,
             }
+            if category_id:
+                params["category"] = category_id
+            if condition:
+                params["condition"] = condition
+
             payload = self._get(endpoint, params=params)
             results = payload.get("results", [])
 
@@ -125,8 +170,10 @@ class MeliExtractor:
         return all_results[:max_records]
 
     def get_items_details(self, item_ids: List[str]) -> List[Dict[str, Any]]:
+        """Busca detalhes dos itens em lotes (multiget de até 20 IDs) (/items)."""
         endpoint = self.api_cfg["endpoints"]["items"]
         batch_size = self.ext_cfg.get("items_multiget_batch", 20)
+        attributes = self.ext_cfg.get("items_attributes", DEFAULT_ITEM_ATTRIBUTES)
         unique_ids = list(dict.fromkeys(item_ids))
 
         detailed_items: List[Dict[str, Any]] = []
@@ -138,15 +185,22 @@ class MeliExtractor:
 
         for i in range(0, len(unique_ids), batch_size):
             batch = unique_ids[i : i + batch_size]
-            params = {"ids": ",".join(batch)}
+            params: Dict[str, Any] = {"ids": ",".join(batch)}
+            if attributes:
+                params["attributes"] = attributes
+
             response_batch = self._get(endpoint, params=params)
 
-            for entry in response_batch:
-                if entry.get("code") == 200 and "body" in entry:
-                    detailed_items.append(entry["body"])
+            for idx, entry in enumerate(response_batch):
+                body = entry.get("body")
+                if entry.get("code") == 200 and isinstance(body, dict):
+                    detailed_items.append(body)
                 else:
+                    fallback_id = batch[idx] if idx < len(batch) else "unknown"
+                    failed_id = body.get("id") if isinstance(body, dict) and body.get("id") else fallback_id
                     logger.warning(
-                        "Falha ao obter detalhes de um item no lote: status=%s",
+                        "Falha ao obter detalhes do item %s no lote: status=%s",
+                        failed_id,
                         entry.get("code"),
                     )
 
@@ -154,6 +208,7 @@ class MeliExtractor:
         return detailed_items
 
     def extract_all(self) -> Dict[str, Any]:
+        """Orquestra toda a etapa de extração e retorna os payloads brutos."""
         search_results = self.search_items()
         item_ids = [item["id"] for item in search_results if "id" in item]
 
@@ -163,14 +218,22 @@ class MeliExtractor:
         target_currency = self.ext_cfg.get("target_currency", "USD")
         found_currencies = {
             item.get("currency_id")
-            for item in search_results
+            for item in (*search_results, *items_details)
             if item.get("currency_id")
         }
 
-        conversions: Dict[str, float] = {}
-        for curr in found_currencies:
+        conversions: Dict[str, Optional[float]] = {}
+        for curr in sorted(found_currencies):
             conv = self.get_currency_conversion(curr, target_currency)
-            conversions[curr] = float(conv["rate"])
+            rate = self._parse_conversion_rate(conv)
+            if rate is None:
+                logger.warning(
+                    "Taxa de câmbio ausente ou inválida na resposta de %s -> %s: %s",
+                    curr,
+                    target_currency,
+                    conv,
+                )
+            conversions[curr] = rate
 
         return {
             "search_results": search_results,

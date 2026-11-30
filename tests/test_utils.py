@@ -1,7 +1,10 @@
 import pytest
 
+from unittest.mock import MagicMock, patch
+import requests
+
 from src.utils.config_loader import load_config
-from src.utils.http_client import build_retry_session
+from src.utils.http_client import build_retry_session, fetch_oauth_token
 from src.utils.transform_helpers import extract_warranty, generate_shipping_id
 
 
@@ -33,6 +36,47 @@ def test_build_retry_session_without_token(caplog):
     assert "Authorization" not in session.headers
     assert "MELI_ACCESS_TOKEN não definido" in caplog.text
 
+def test_build_retry_session_with_client_credentials():
+    mock_response = MagicMock()
+    mock_response.json.return_value = {"access_token": "OAUTH_TOKEN_XYZ"}
+    mock_response.raise_for_status.return_value = None
+
+    with patch("requests.Session.post", return_value=mock_response) as mock_post:
+        session = build_retry_session(
+            max_retries=2,
+            access_token=None,
+            client_id="APP_123",
+            client_secret="SECRET_456",
+        )
+
+    assert session.headers["Authorization"] == "Bearer OAUTH_TOKEN_XYZ"
+    mock_post.assert_called_once()
+
+
+def test_fetch_oauth_token_missing_access_token():
+    mock_session = MagicMock()
+    mock_response = MagicMock()
+    mock_response.json.return_value = {"token_type": "bearer"}
+    mock_response.raise_for_status.return_value = None
+    mock_session.post.return_value = mock_response
+
+    with pytest.raises(ValueError, match="access_token"):
+        fetch_oauth_token("APP_123", "SECRET_456", session=mock_session)
+
+
+def test_fetch_oauth_token_http_error():
+    mock_session = MagicMock()
+    mock_response = MagicMock()
+    mock_response.status_code = 401
+    mock_response.text = "invalid_client"
+    mock_response.raise_for_status.side_effect = requests.exceptions.HTTPError(
+        response=mock_response
+    )
+    mock_session.post.return_value = mock_response
+
+    with pytest.raises(requests.exceptions.HTTPError):
+        fetch_oauth_token("APP_123", "WRONG_SECRET", session=mock_session)
+
 
 # --- transform_helpers ---
 
@@ -53,8 +97,8 @@ def test_build_retry_session_without_token(caplog):
             True,
             "Garantía del vendedor - 6 meses",
         ),
-        ({"warranty": None, "sale_terms": []}, False, None),
-        ({}, False, None),
+        ({"warranty": None, "sale_terms": []}, None, None),
+        ({}, None, None),
     ],
 )
 def test_extract_warranty(item_detail, expected_flag, expected_desc):

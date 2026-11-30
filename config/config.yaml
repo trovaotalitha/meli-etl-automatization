@@ -11,12 +11,15 @@ api:
 
 extraction:
   search_query: "Samsung Galaxy S24"
+  category_id: "MLA1055"
+  exclude_keywords: ["funda", "templado", "vidrio", "carcasa", "cargador", "cable", "auricular"]
   condition: "new"
-  pagination_limit: 50        # Limit of pagination
-  max_records: 500            # Total limit of records
-  items_multiget_batch: 20    # batch size 
+  pagination_limit: 50
+  max_records: 500
+  items_multiget_batch: 20
   target_currency: "USD"
 
-bigquery:                     # Dataset configuration
+bigquery:
   dataset_id: "meli_etl"
   staging_suffix: "_stg"
+  location: "US"

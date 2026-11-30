@@ -28,7 +28,7 @@ def test_transform_all_star_schema(sample_raw_data, job_run):
 
     row_2 = fact[fact["item_id"] == "MLA2"].iloc[0]
     assert row_2["price_usd"] == 1200.0
-    assert row_2["sold_quantity"] == 0
+    assert pd.isna(row_2["sold_quantity"])
     assert bool(row_2["has_warranty"]) is False
 
     # Mesmo vendedor nas duas publicações -> 1 registro único em dim_sellers

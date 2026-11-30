@@ -1,7 +1,3 @@
--- ============================================================================
--- QUERIES DE NEGÓCIO - Desafio Técnico ETL Mercado Livre
--- ============================================================================
-
 -- 1. Existe algum vendedor com múltiplas publicações? Em caso afirmativo, com quantas?
 SELECT
   s.seller_id,

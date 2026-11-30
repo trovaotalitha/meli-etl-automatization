@@ -1,14 +1,33 @@
 import hashlib
 from typing import Any, Dict, Optional, Tuple
 
+NO_WARRANTY_TERMS = (
+    "sin garantía",
+    "sin garantia",
+    "no tiene",
+    "sem garantia",
+    "no warranty",
+)
 
-def extract_warranty(item_detail: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
-    """Extrai flag booleana e descrição da garantia a partir de warranty e sale_terms."""
+UNKNOWN_WARRANTY_VALUES = {"none", "null", "n/a"}
+
+
+def extract_warranty(
+    item_detail: Optional[Dict[str, Any]],
+) -> Tuple[Optional[bool], Optional[str]]:
+    """ Retorna:
+        - (True, descricao): anúncio informa garantia válida.
+        - (False, descricao): anúncio declara explicitamente ausência de garantia.
+        - (None, None): detalhe ausente ou sem informação de garantia (desconhecido).
+    """
+    if not item_detail:
+        return None, None
+
     warranty_text = item_detail.get("warranty")
     sale_terms = item_detail.get("sale_terms") or []
 
-    warranty_type = None
-    warranty_time = None
+    warranty_type: Optional[str] = None
+    warranty_time: Optional[str] = None
 
     for term in sale_terms:
         term_id = term.get("id")
@@ -18,18 +37,17 @@ def extract_warranty(item_detail: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
             warranty_time = term.get("value_name")
 
     if not warranty_text and (warranty_type or warranty_time):
-        parts = [p for p in (warranty_type, warranty_time) if p]
+        parts = [str(p).strip() for p in (warranty_type, warranty_time) if p and str(p).strip()]
         warranty_text = " - ".join(parts)
 
-    if not warranty_text:
-        return False, None
+    cleaned = str(warranty_text).strip() if warranty_text is not None else ""
+    if not cleaned or cleaned.lower() in UNKNOWN_WARRANTY_VALUES:
+        return None, None
 
-    normalized = str(warranty_text).strip().lower()
-    no_warranty_terms = ("sin garantía", "sin garantia", "no tiene", "none")
-    if any(term in normalized for term in no_warranty_terms):
-        return False, str(warranty_text).strip()
+    if any(term in cleaned.lower() for term in NO_WARRANTY_TERMS):
+        return False, cleaned
 
-    return True, str(warranty_text).strip()
+    return True, cleaned
 
 
 def generate_shipping_id(
