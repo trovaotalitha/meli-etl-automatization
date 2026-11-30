@@ -150,7 +150,6 @@ def generate_dashboard_image(df: pd.DataFrame, metrics: dict[str, pd.DataFrame],
         y=0.97,
     )
 
-    # Gráfico 1: Top 8 Vendedores com Múltiplas Publicações
     ax1 = axes[0, 0]
     top_sellers = metrics["q1"].head(8).iloc[::-1]
     bars1 = ax1.barh(top_sellers["seller_nickname"], top_sellers["total_listings"], color=NAVY)
@@ -160,7 +159,6 @@ def generate_dashboard_image(df: pd.DataFrame, metrics: dict[str, pd.DataFrame],
     ax1.set_xlim(0, top_sellers["total_listings"].max() * 1.18)
     sns.despine(ax=ax1, top=True, right=True)
 
-    # Gráfico 2: Distribuição de Preços em USD
     ax2 = axes[0, 1]
     prices = df["price_usd"].dropna()
     mean_price = prices.mean()
@@ -172,7 +170,6 @@ def generate_dashboard_image(df: pd.DataFrame, metrics: dict[str, pd.DataFrame],
     ax2.legend(frameon=True, facecolor="white")
     sns.despine(ax=ax2, top=True, right=True)
 
-    # Gráfico 3: Percentual de Artigos com Garantia (Donut)
     ax3 = axes[1, 0]
     q4 = metrics["q4"]
     wedges, texts, autotexts = ax3.pie(

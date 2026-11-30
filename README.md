@@ -2,9 +2,9 @@
 
 Pipeline **ETL automatizado em Python (Pandas)** que consome as APIs do **Mercado Livre Argentina (`MLA`)**, modela os dados em **Star Schema** e realiza carga **idempotente no Google BigQuery** para análise competitiva de publicações de aparelhos *Samsung Galaxy* (produtos novos).
 
-> 📄 **Visão Executiva:** Para uma apresentação orientada a negócio e impacto do projeto, abra [`docs/index.html`](docs/index.html) no navegador ou consulte o roteiro em [`docs/source.txt`](docs/source.txt).
+> **Visão Executiva:** Para uma apresentação orientada a negócio e impacto do projeto, abra [`docs/index.html`](docs/index.html) no navegador ou consulte o roteiro em [`docs/source.txt`](docs/source.txt).
 
-> ⚠️ **Nota sobre Origem dos Dados (Modo Mock vs. API Real):** A API pública do Mercado Livre passou a retornar `403 Forbidden` (CloudFront) em requisições sem autenticação OAuth ativa. Enquanto o acesso ao `MELI_ACCESS_TOKEN` permanece pendente de liberação no DevCenter, o pipeline suporta a flag `USE_MOCK_DATA=true` no `.env` (devidamente sinalizada em comentários no código). Nesse modo, o módulo `src/utils/mock_data.py` gera uma massa sintética realista e reprodutível no **mesmo contrato JSON dos 4 endpoints oficiais**, passando por **100% do fluxo real de Transformação (Pandas), validação de integridade, carga idempotente no BigQuery e visualização no Looker Studio**. Assim que o token estiver disponível, basta alterar para `USE_MOCK_DATA=false`.
+> **Observação sobre a Origem dos Dados (Mock vs. API Real):** A API do mercado livre tem resposta `403`em requisições sem autenticação ativa. Enquanto o acesso ao `MELI_ACCESS_TOKEN` permanece pendente de liberação no DevCenter, o pipeline suporta a flag `USE_MOCK_DATA=true` no `.env` (devidamente sinalizada em comentários no código). Nesse modo, o módulo `src/utils/mock_data.py` gera uma massa sintética realista e reprodutível no **mesmo contrato JSON dos 4 endpoints oficiais**, passando por **100% do fluxo real de Transformação (Pandas), validação de integridade, carga idempotente no BigQuery e visualização no README.md usando matplotlib**. Assim que o token estiver disponível, basta alterar para `USE_MOCK_DATA=false`.
 
 ---
 
@@ -28,8 +28,12 @@ meli-etl-automatization/
 ├── config/
 │   └── config.yaml                  # Parâmetros da API, busca, paginação e BigQuery
 ├── docs/
+│   ├── images/
+│   │   └── resultados_etl.png       # Painel gráfico gerado pelo relatório analítico Python
 │   ├── index.html                   # Documento executivo visual (apresentação)
 │   └── source.txt                   # Resumo executivo e roteiro de apresentação
+├── scripts/
+│   └── report.py                    # Visão analítica em Python (BigQuery -> gráficos e tabelas MD)
 ├── sql/
 │   ├── ddl.sql                      # DDL de criação do dataset e tabelas (BigQuery)
 │   └── business_queries.sql         # Queries SQL para as 5 perguntas de negócio
@@ -46,12 +50,20 @@ meli-etl-automatization/
 │       ├── mock_data.py             # Gerador de massa simulada (flag USE_MOCK_DATA)
 │       └── transform_helpers.py     # Extração de garantia e hash de envio (MD5)
 ├── tests/                           # Suíte de testes unitários (99% de cobertura)
-├── .env.example                     # Modelo de variáveis de ambiente
-├── .gitignore
+│   ├── conftest.py                  # Fixtures compartilhadas do Pytest
+│   ├── test_extract.py              # Testes da camada de extração e multiget
+│   ├── test_transform.py            # Testes de modelagem Star Schema e integridade
+│   ├── test_load.py                 # Testes de carga em staging e MERGE
+│   ├── test_utils.py                # Testes das funções utilitárias puras
+│   └── test_main.py                 # Testes da orquestração do pipeline
+├── .dockerignore                    # Arquivos ignorados no build da imagem Docker
+├── .env.example                     # Modelo de variáveis de ambiente (sem credenciais)
+├── .gitignore                       # Regras de arquivos ignorados pelo Git
+├── docker-compose.yml               # Orquestração dos containers (ETL e perfil de testes)
+├── Dockerfile                       # Imagem Python 3.11-slim para execução portátil
 ├── main.py                          # Orquestrador do pipeline (gera JOB_RUN único)
-├── requirements.txt
-└── README.md
-```
+├── requirements.txt                 # Dependências do projeto
+└── README.md                        # Documentação técnica e guia de execução
 
 ---
 
@@ -157,8 +169,8 @@ Todas as tabelas incluem o campo obrigatório **`JOB_RUN` (`DATETIME`)**, preenc
    ```
 
    **Modos de Execução (`USE_MOCK_DATA`):**
-   - `USE_MOCK_DATA=true`: substitui apenas a etapa de extração HTTP pelo gerador determinístico (`seed=42`) em `src/utils/mock_data.py`, produzindo volumetria variada (múltiplos modelos *Samsung Galaxy*, vendedores com diferentes níveis de reputação, moedas `ARS`/`USD`, garantias e perfis logísticos) para validar o BigQuery, as queries SQL e o Looker Studio.
-   - `USE_MOCK_DATA=false`: executa o `MeliExtractor` contra os 4 endpoints reais da API do Mercado Livre utilizando `MELI_ACCESS_TOKEN`.
+  - `USE_MOCK_DATA=true`: substitui apenas a etapa de extração HTTP pelo gerador determinístico (`seed=42`) em `src/utils/mock_data.py`, produzindo volumetria variada (múltiplos modelos *Samsung Galaxy*, vendedores com diferentes níveis de reputação, moedas `ARS`/`USD`, garantias e perfis logísticos) para validar o BigQuery, as queries SQL e os relatórios analíticos.
+  - `USE_MOCK_DATA=false`: executa o `MeliExtractor` contra os 4 endpoints reais da API do Mercado Livre utilizando `MELI_ACCESS_TOKEN`.
 
 5. **Ajuste os parâmetros de busca (opcional):**
    Edite `config/config.yaml` para alterar o modelo (`search_query`), limite de registros (`max_records`) ou dataset do BigQuery.
@@ -378,10 +390,9 @@ Além das consultas SQL no BigQuery e do painel interativo no Looker Studio, o s
 
 ---
 
-## 7. Decisões Técnicas, Desafios e Melhorias
+### Decisões Técnicas, Desafios e Melhorias propostas
 
-### Decisões Técnicas
-- **Star Schema no BigQuery:** Separação entre fatos e dimensões facilita consultas analíticas rápidas e conexão direta com o Looker Studio.
+- **Star Schema no BigQuery:** Separação entre fatos e dimensões facilita consultas analíticas rápidas, agregações em SQL e extração direta para relatórios em Python.
 - **Idempotência via Staging + `MERGE`:** Em vez de `APPEND` direto, os dados passam por tabelas de staging (`WRITE_TRUNCATE`) e sofrem `MERGE` por chave primária, garantindo que reexecuções nunca dupliquem registros.
 - **Desacoplamento da Fonte via Feature Flag (`USE_MOCK_DATA`):** O desvio para dados simulados ocorre exclusivamente na camada de entrada (`main.py` → `src/utils/mock_data.py`), preservando o contrato JSON das APIs oficiais. Com isso, todas as regras de negócio, validações de integridade e a carga no BigQuery são exercitadas integralmente sem código paralelo.
 - **Eficiência com Multiget (`/items?ids=`):** Agrupamento de até 20 itens por requisição, reduzindo em até **20x** o volume de chamadas HTTP ao endpoint `/items`.
@@ -389,17 +400,19 @@ Além das consultas SQL no BigQuery e do painel interativo no Looker Studio, o s
 - **Separação de Responsabilidades:** Classes de serviço (`src/services/`), funções puras (`src/utils/`) e definições de schema (`src/schemas/`) isoladas, viabilizando 99% de cobertura em testes unitários.
 
 ### Desafios Encontrados
-- **Bloqueio `403 Forbidden` na API pública do Mercado Livre:** O endpoint `/sites/MLA/search` passou a exigir autenticação OAuth (`Authorization: Bearer`), bloqueando requisições abertas via CloudFront. Como a liberação do token no DevCenter ficou pendente durante o desenvolvimento, foi implementado o modo opcional `USE_MOCK_DATA=true` (devidamente sinalizado em comentários no código) para garantir a validação ponta a ponta no BigQuery e volumetria adequada para o dashboard no Looker Studio, mantendo o `MeliExtractor` 100% pronto para produção.
+
+- **Bloqueio `403 Forbidden` na API pública do Mercado Livre:** O endpoint `/sites/MLA/search` passou a exigir autenticação OAuth (`Authorization: Bearer`), bloqueando requisições abertas via CloudFront. Como a liberação do token no DevCenter ficou pendente durante o desenvolvimento (SLA de atendimento maios que o prazo de entrega deste projeto), foi implementado o modo opcional `USE_MOCK_DATA=true` (devidamente sinalizado em comentários no código) para garantir a validação ponta a ponta no BigQuery e volumetria adequada para responder às 5 perguntas de negócio, mantendo o `MeliExtractor` 100% pronto para produção.
 - **Duplicatas em paginação dinâmica:** Como o marketplace muda em tempo real durante a paginação (`offset`), o mesmo item pode aparecer em páginas consecutivas. Resolvido com deduplicação por `item_id` no Pandas e `dict.fromkeys` antes do multiget.
 - **Padronização de garantia:** A informação pode vir no campo `warranty` ou fragmentada em `sale_terms` (`WARRANTY_TYPE` / `WARRANTY_TIME`), além de textos negativos como `"Sin garantía"`. Implementado parser dedicado em `extract_warranty()`.
 - **Restrições de campos na API:** Campos como `sold_quantity` podem ser omitidos para anúncios de terceiros dependendo do escopo do token. O pipeline aplica fallback seguro para evitar falhas de tipagem.
 
 ### Oportunidades de Melhoria
+
 - **Ativação do fluxo em tempo real:** Assim que o token OAuth for liberado, alternar para `USE_MOCK_DATA=false` e implementar renovação automática via `refresh_token` armazenado no **Google Secret Manager**.
 - **Orquestração na nuvem:** Empacotar em container Docker e agendar execuções diárias via **Cloud Run Jobs + Cloud Scheduler** ou **Apache Airflow**.
 - **Histórico temporal (Snapshots / SCD Type 2):** Criar uma tabela fato particionada por `DATE(JOB_RUN)` para acompanhar a evolução histórica de preços em USD e estoque ao longo do tempo.
 - **CI/CD:** Configurar GitHub Actions para executar `pytest` e linters (`ruff`/`black`) a cada Pull Request.
-- **Visualização:** Conectar as tabelas do BigQuery a um dashboard interativo no **Looker Studio**.
+- **Visualização Interativa (BI):** Conectar as tabelas do BigQuery a um dashboard interativo no **Looker Studio** para exploração dinâmica com filtros em tempo real.
 
 ## 👩‍💻 Autora
 
