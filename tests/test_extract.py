@@ -1,10 +1,12 @@
 from unittest.mock import MagicMock, patch
-
+import json
+from pathlib import Path
 import pytest
 import requests
 
 from src.services.extract import MeliExtractor
 
+FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 def _mock_response(json_data, status_code=200):
     resp = MagicMock()
@@ -135,3 +137,42 @@ def test_extract_all_full_flow(sample_config):
     assert len(result["search_results"]) == 1
     assert len(result["items_details"]) == 1
     assert result["conversions"] == {"ARS": 0.001}
+
+def test_extract_all_with_recorded_contract_fixtures(sample_config, caplog):
+    sample_config["extraction"]["category_id"] = "MLA1055"
+    search_payload = json.loads((FIXTURES_DIR / "search_response.json").read_text(encoding="utf-8"))
+    items_payload = json.loads((FIXTURES_DIR / "items_multiget_response.json").read_text(encoding="utf-8"))
+    currencies_payload = json.loads((FIXTURES_DIR / "currencies_response.json").read_text(encoding="utf-8"))
+    conversion_payload = json.loads((FIXTURES_DIR / "currency_conversion_response.json").read_text(encoding="utf-8"))
+
+    extractor = MeliExtractor(sample_config)
+
+    with patch.object(
+        extractor,
+        "_get",
+        side_effect=[search_payload, items_payload, currencies_payload, conversion_payload],
+    ) as mock_get:
+        raw = extractor.extract_all()
+
+    # Verifica envio de category no /search e attributes no multiget
+    search_params = mock_get.call_args_list[0].kwargs["params"]
+    items_params = mock_get.call_args_list[1].kwargs["params"]
+    assert search_params["category"] == "MLA1055"
+    assert "attributes" in items_params
+
+    # Verifica que falha parcial no multiget loga o item_id específico
+    assert "MLA1400000002" in caplog.text
+    assert len(raw["items_details"]) == 1
+    assert raw["conversions"]["ARS"] == 0.00095
+
+
+def test_extract_currency_conversion_missing_rate_returns_none(sample_config, caplog):
+    extractor = MeliExtractor(sample_config)
+    with patch.object(extractor, "search_items", return_value=[{"id": "MLA1", "currency_id": "ARS"}]), \
+         patch.object(extractor, "get_items_details", return_value=[]), \
+         patch.object(extractor, "get_currencies", return_value=[]), \
+         patch.object(extractor, "get_currency_conversion", return_value={"unexpected": "format"}):
+        raw = extractor.extract_all()
+
+    assert raw["conversions"]["ARS"] is None
+    assert "Taxa de câmbio ausente ou inválida" in caplog.text

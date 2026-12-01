@@ -9,7 +9,7 @@
 -- 1. Existe algum vendedor com múltiplas publicações? Em caso afirmativo, com quantas?
 WITH latest_run AS (
   SELECT MAX(JOB_RUN) AS max_job_run
-  FROM `pgcaifsp.meli_etl.fact_listings`
+  FROM `SEU_PROJETO_GCP.meli_etl.fact_listings`
   WHERE is_active IS TRUE
   -- AND data_source = 'MELI_API'
 )
@@ -17,9 +17,9 @@ SELECT
   s.seller_id,
   s.seller_nickname,
   COUNT(DISTINCT f.item_id) AS total_listings
-FROM `pgcaifsp.meli_etl.fact_listings` AS f
+FROM `SEU_PROJETO_GCP.meli_etl.fact_listings` AS f
 CROSS JOIN latest_run AS lr
-INNER JOIN `pgcaifsp.meli_etl.dim_sellers` AS s
+INNER JOIN `SEU_PROJETO_GCP.meli_etl.dim_sellers` AS s
   ON f.seller_id = s.seller_id
 WHERE f.JOB_RUN = lr.max_job_run
   AND f.is_active IS TRUE
@@ -35,7 +35,7 @@ ORDER BY total_listings DESC;
 -- registros NULL são excluídos (nunca convertidos em 0) para não distorcer a média.
 WITH latest_run AS (
   SELECT MAX(JOB_RUN) AS max_job_run
-  FROM `pgcaifsp.meli_etl.fact_listings`
+  FROM `SEU_PROJETO_GCP.meli_etl.fact_listings`
   WHERE is_active IS TRUE
   -- AND data_source = 'MELI_API'
 ),
@@ -43,7 +43,7 @@ sales_per_seller AS (
   SELECT
     f.seller_id,
     SUM(f.sold_quantity) AS total_sold
-  FROM `pgcaifsp.meli_etl.fact_listings` AS f
+  FROM `SEU_PROJETO_GCP.meli_etl.fact_listings` AS f
   CROSS JOIN latest_run AS lr
   WHERE f.JOB_RUN = lr.max_job_run
     AND f.is_active IS TRUE
@@ -61,7 +61,7 @@ FROM sales_per_seller;
 -- 3. Qual é o preço médio em dólares? (inclui mediana para mitigar outliers)
 WITH latest_run AS (
   SELECT MAX(JOB_RUN) AS max_job_run
-  FROM `pgcaifsp.meli_etl.fact_listings`
+  FROM `SEU_PROJETO_GCP.meli_etl.fact_listings`
   WHERE is_active IS TRUE
   -- AND data_source = 'MELI_API'
 )
@@ -71,7 +71,7 @@ SELECT
   ROUND(APPROX_QUANTILES(f.price_usd, 2)[SAFE_OFFSET(1)], 2) AS median_price_usd,
   ROUND(MIN(f.price_usd), 2) AS min_price_usd,
   ROUND(MAX(f.price_usd), 2) AS max_price_usd
-FROM `pgcaifsp.meli_etl.fact_listings` AS f
+FROM `SEU_PROJETO_GCP.meli_etl.fact_listings` AS f
 CROSS JOIN latest_run AS lr
 WHERE f.JOB_RUN = lr.max_job_run
   AND f.is_active IS TRUE
@@ -81,7 +81,7 @@ WHERE f.JOB_RUN = lr.max_job_run
 -- 4. Qual é a percentagem de artigos com garantia? (tri-state: TRUE / FALSE / NULL)
 WITH latest_run AS (
   SELECT MAX(JOB_RUN) AS max_job_run
-  FROM `pgcaifsp.meli_etl.fact_listings`
+  FROM `SEU_PROJETO_GCP.meli_etl.fact_listings`
   WHERE is_active IS TRUE
   -- AND data_source = 'MELI_API'
 )
@@ -101,7 +101,7 @@ SELECT
     SAFE_DIVIDE(COUNTIF(f.has_warranty IS TRUE), COUNT(*)) * 100,
     2
   ) AS pct_with_warranty_total
-FROM `pgcaifsp.meli_etl.fact_listings` AS f
+FROM `SEU_PROJETO_GCP.meli_etl.fact_listings` AS f
 CROSS JOIN latest_run AS lr
 WHERE f.JOB_RUN = lr.max_job_run
   AND f.is_active IS TRUE;
@@ -110,7 +110,7 @@ WHERE f.JOB_RUN = lr.max_job_run
 -- 5. Quais são os métodos de envio (Shipping) que oferecem?
 WITH latest_run AS (
   SELECT MAX(JOB_RUN) AS max_job_run
-  FROM `pgcaifsp.meli_etl.fact_listings`
+  FROM `SEU_PROJETO_GCP.meli_etl.fact_listings`
   WHERE is_active IS TRUE
   -- AND data_source = 'MELI_API'
 )
@@ -124,9 +124,9 @@ SELECT
     SAFE_DIVIDE(COUNT(f.item_id), SUM(COUNT(f.item_id)) OVER ()) * 100,
     2
   ) AS pct_listings
-FROM `pgcaifsp.meli_etl.fact_listings` AS f
+FROM `SEU_PROJETO_GCP.meli_etl.fact_listings` AS f
 CROSS JOIN latest_run AS lr
-INNER JOIN `pgcaifsp.meli_etl.dim_shipping` AS sh
+INNER JOIN `SEU_PROJETO_GCP.meli_etl.dim_shipping` AS sh
   ON f.shipping_id = sh.shipping_id
 WHERE f.JOB_RUN = lr.max_job_run
   AND f.is_active IS TRUE

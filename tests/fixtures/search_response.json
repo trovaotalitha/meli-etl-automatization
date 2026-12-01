@@ -1,0 +1,49 @@
+{
+  "site_id": "MLA",
+  "paging": {
+    "total": 2,
+    "offset": 0,
+    "limit": 50
+  },
+  "results": [
+    {
+      "id": "MLA1400000001",
+      "title": "Samsung Galaxy S24 256GB Negro Phantom",
+      "price": 1000000.0,
+      "currency_id": "ARS",
+      "condition": "new",
+      "permalink": "https://articulo.mercadolibre.com.ar/MLA1400000001",
+      "seller": {
+        "id": 100001,
+        "nickname": "TECH_STORE_AR_01",
+        "seller_reputation": {
+          "power_seller_status": "platinum"
+        }
+      },
+      "shipping": {
+        "mode": "me2",
+        "logistic_type": "fulfillment",
+        "free_shipping": true,
+        "store_pick_up": false
+      }
+    },
+    {
+      "id": "MLA1400000002",
+      "title": "Funda Silicona Samsung Galaxy S24",
+      "price": 15000.0,
+      "currency_id": "ARS",
+      "condition": "new",
+      "permalink": "https://articulo.mercadolibre.com.ar/MLA1400000002",
+      "seller": {
+        "id": 100002,
+        "nickname": "ACCESORIOS_AR"
+      },
+      "shipping": {
+        "mode": "me2",
+        "logistic_type": "drop_off",
+        "free_shipping": false,
+        "store_pick_up": true
+      }
+    }
+  ]
+}

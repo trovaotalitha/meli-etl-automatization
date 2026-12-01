@@ -1,5 +1,12 @@
-!.env.example
 .env
-/secrets
+!.env.example
+secrets/
 *.json
-
+!tests/fixtures/*.json
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+output/
+.venv/
+venv/

@@ -7,5 +7,10 @@ __pycache__/
 .env
 secrets/
 docs/
+output/
+tests/
+scripts/
+src/utils/mock_data.py
+requirements-dev.txt
 .git/
 .gitignore

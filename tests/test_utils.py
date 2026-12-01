@@ -1,7 +1,8 @@
-import pytest
-
 from unittest.mock import MagicMock, patch
+
+import pytest
 import requests
+import yaml
 
 from src.utils.config_loader import load_config
 from src.utils.http_client import build_retry_session, fetch_oauth_token
@@ -10,17 +11,27 @@ from src.utils.transform_helpers import extract_warranty, generate_shipping_id
 
 # --- config_loader ---
 
-def test_load_config_success(tmp_path):
+def test_load_config_success(tmp_path, sample_config):
     cfg_file = tmp_path / "config.yaml"
-    cfg_file.write_text("api:\n  site_id: MLA\n", encoding="utf-8")
+    cfg_file.write_text(yaml.safe_dump(sample_config), encoding="utf-8")
 
     result = load_config(str(cfg_file))
-    assert result == {"api": {"site_id": "MLA"}}
+    assert result["api"]["site_id"] == "MLA"
+    assert result["extraction"]["search_query"] == "Samsung Galaxy S24"
+    assert result["bigquery"]["dataset_id"] == "meli_etl_test"
 
 
 def test_load_config_file_not_found():
     with pytest.raises(FileNotFoundError):
         load_config("caminho/inexistente/config.yaml")
+
+
+def test_load_config_missing_required_section_raises(tmp_path):
+    cfg_file = tmp_path / "invalid_config.yaml"
+    cfg_file.write_text("api:\n  site_id: MLA\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="extraction"):
+        load_config(str(cfg_file))
 
 
 # --- http_client ---
@@ -35,6 +46,7 @@ def test_build_retry_session_without_token(caplog):
     session = build_retry_session(max_retries=2, access_token=None)
     assert "Authorization" not in session.headers
     assert "MELI_ACCESS_TOKEN não definido" in caplog.text
+
 
 def test_build_retry_session_with_client_credentials():
     mock_response = MagicMock()
