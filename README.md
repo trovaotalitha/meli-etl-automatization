@@ -458,5 +458,5 @@ ORDER BY total_listings DESC;
 
 **Talitha Trovão**
 - GitHub: [@trovaotalitha](https://github.com/trovaotalitha)
-- LinkedIn: *[adicionar seu link do LinkedIn]*
-- E-mail: *[adicionar seu e-mail]*
+- LinkedIn: *[Talitha Trovão](https://www.linkedin.com/in/talitha-trov%C3%A3o/)*
+- E-mail:  *[talitha.trovao@gmail.com](talitha.trovao@gmail.com)*
