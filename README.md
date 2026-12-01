@@ -213,7 +213,7 @@ python -m pytest --cov=src --cov=main --cov-report=term-missing
 
 ## 4. DDL — Criação das Tabelas no BigQuery
 
-Disponível integralmente em [`sql/ddl.sql`](sql/ddl.sql). Substitua `SEU_PROJETO_GCP` pelo ID do seu projeto no Google Cloud.
+Disponível em [`sql/ddl.sql`](sql/ddl.sql). Substitua `SEU_PROJETO_GCP` pelo ID do seu projeto no Google Cloud.
 
 ```sql
 CREATE SCHEMA IF NOT EXISTS `SEU_PROJETO_GCP.meli_etl`
@@ -380,11 +380,54 @@ ORDER BY total_listings DESC;
 
 ## 6. Resultados Consolidados (Modo Simulado — `--mock`, `seed=42`)
 
-> ⚠️ **Transparência sobre os números abaixo:** os indicadores e gráficos desta seção foram gerados a partir do gerador sintético (`python main.py --mock --dry-run` + `python scripts/report.py --local`, `data_source='MOCK'`), enquanto o acesso OAuth à API real aguarda liberação.
+> **Atenção:** os indicadores e gráficos desta seção foram gerados a partir do gerador sintético (`python main.py --mock --dry-run` + `python scripts/report.py --local`, `data_source='MOCK'`), enquanto o acesso OAuth à API real não é liberado.
 
 ![Painel de Resultados Analíticos (Dados Simulados)](docs/images/resultados_etl.png)
 
-<!-- Execute `python main.py --mock --dry-run && python scripts/report.py --local` e cole aqui as 5 tabelas Markdown atualizadas -->
+ **Origem dos resultados:** `MOCK` | **JOB_RUN:** `2026-12-01 11:03:54` | **Total de publicações analisadas:** `500`
+
+
+### Q1. Top 10 Vendedores com Múltiplas Publicações
+|   seller_id | seller_nickname   |   total_listings |
+|-------------|-------------------|------------------|
+|      100003 | TECH_STORE_AR_03  |               45 |
+|      100002 | TECH_STORE_AR_02  |               42 |
+|      100001 | TECH_STORE_AR_01  |               38 |
+|      100004 | TECH_STORE_AR_04  |               37 |
+|      100005 | TECH_STORE_AR_05  |               37 |
+|      100011 | CELULARES_MLA_11  |               22 |
+|      100014 | CELULARES_MLA_14  |               22 |
+|      100015 | CELULARES_MLA_15  |               18 |
+|      100013 | CELULARES_MLA_13  |               18 |
+|      100012 | CELULARES_MLA_12  |               18 |
+
+### Q2. Média de Vendas por Vendedor (apenas anúncios com `sold_quantity` reportado)
+|   sellers_with_reported_sales |   total_units_sold |   avg_sales_per_seller |   listings_missing_sold_qty |
+|-------------------------------|--------------------|------------------------|-----------------------------|
+|                            35 |              27729 |                 792.26 |                          40 |
+
+### Q3. Preço Médio e Mediana em Dólares (USD)
+|   total_items_with_price |   avg_price_usd |   median_price_usd |   min_price_usd |   max_price_usd |   items_without_price |
+|--------------------------|-----------------|--------------------|-----------------|-----------------|-----------------------|
+|                      493 |         1165.61 |            1149.14 |          820.09 |         1647.32 |                     7 |
+
+### Q4. Percentual de Artigos com Garantia (Tri-State)
+| Status Garantia          |   Publicações |   % do Total |   % entre Conhecidos |
+|--------------------------|---------------|--------------|----------------------|
+| Com Garantia             |           401 |         80.2 |                86.05 |
+| Sem Garantia (explícito) |            65 |         13   |                13.95 |
+| Não Informado (NULL)     |            34 |          6.8 |               nan    |
+
+### Q5. Métodos de Envio Oferecidos (Shipping)
+| mode          | logistic_type   | free_shipping   | store_pick_up   |   total_listings |   pct_listings |
+|---------------|-----------------|-----------------|-----------------|------------------|----------------|
+| me2           | fulfillment     | True            | False           |              177 |           35.4 |
+| me2           | cross_docking   | True            | False           |              130 |           26   |
+| me2           | xd_drop_off     | True            | False           |               85 |           17   |
+| me2           | drop_off        | True            | True            |               50 |           10   |
+| me2           | drop_off        | False           | True            |               27 |            5.4 |
+| me1           | default         | False           | False           |               20 |            4   |
+| not_specified | not_specified   | False           | True            |               11 |            2.2 |
 
 ---
 
@@ -392,13 +435,12 @@ ORDER BY total_listings DESC;
 
 ### Decisões Técnicas
 - **Star Schema com rastreabilidade (`data_source`, `is_active`, `JOB_RUN`):** Separa fatos e dimensões, isola execuções simuladas de dados reais e permite inativar anúncios que saíram da busca sem perder governança.
-- **Carga Atômica em Duas Fases + Limpeza de Staging:** Primeiro carrega todas as 5 tabelas `_stg` (`WRITE_TRUNCATE`); em seguida executa os 5 `MERGE`s em uma única transação (`BEGIN TRANSACTION ... COMMIT TRANSACTION`) e remove automaticamente as tabelas temporárias no `finally`.
 - **Integridade Estatística (`NULL`-safe e Garantia Tri-State):** Campos ausentes (`price_usd`, `exchange_rate`, `sold_quantity`) são preservados como `NULL` em vez de `0.0`/`0`, evitando distorções nas médias (Q2/Q3). Garantia utiliza três estados (`TRUE`, `FALSE` explícito e `NULL` desconhecido).
 - **Relevância e Eficiência na Extração:** Filtro por categoria `MLA1055` (Celulares e Smartphones) + exclusão de palavras-chave de acessórios no transform; paginação fixa de 50 registros; multiget de 20 itens no `/items?ids=` com parâmetro `attributes=` para reduzir o payload; retry com *exponential backoff* e suporte a OAuth `client_credentials`.
 - **Execução Local Reprodutível (`--dry-run`) e Validação SQL:** Permite rodar todo o pipeline sem GCP gerando arquivos Parquet locais e testa as 5 queries de `sql/business_queries.sql` em DuckDB em memória.
 
 ### Desafios Encontrados
-- **Bloqueio `403 Forbidden` na API pública do Mercado Livre:** O endpoint `/sites/MLA/search` passou a exigir autenticação OAuth (`Authorization: Bearer`). Enquanto o token aguarda liberação no DevCenter, o modo `--mock` e as fixtures de contrato em `tests/fixtures/` validam o pipeline ponta a ponta.
+- **Bloqueio `403 Forbidden` na API do Mercado Livre:** O endpoint `/sites/MLA/search` passou a exigir autenticação OAuth (`Authorization: Bearer`). Enquanto o token aguarda liberação no DevCenter, o modo `--mock` e as fixtures de contrato em `tests/fixtures/` executam o projeto na sua completude.
 - **Limitação de `sold_quantity` em recursos públicos:** A documentação do Mercado Livre indica que `sold_quantity` em endpoints públicos é referencial e pode ser omitido sem o token do proprietário do anúncio. Por isso, registros `NULL` não são convertidos em zero, e a métrica da Q2 deve ser interpretada como uma estimativa baseada nos anúncios que expõem o campo.
 - **Filtro `condition=new` e volume coletado:** Como o comportamento do parâmetro `condition=new` na busca pode variar, o `MeliTransformer` aplica um filtro defensivo `condition == "new"` após a coleta — o que pode reduzir o lote final abaixo de `max_records`.
 - **Contaminação por acessórios na busca textual:** Buscas por `"Samsung Galaxy S24"` retornam capas e películas; mitigado com o filtro de categoria `MLA1055`, lista configurável `exclude_keywords` e inclusão da mediana na Q3.
